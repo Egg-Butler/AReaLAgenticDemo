@@ -1,6 +1,11 @@
 # Terminal Command GRPO Training
 
-基于 AReaL 框架的终端命令生成强化学习训练代码。
+这是一个基于 AReaL 框架的强化学习训练 Demo 项目，用于训练模型根据用户输入的自然语言生成并执行终端命令。项目采用多轮对话机制，允许模型在多次尝试中逐步优化生成的命令，以提高命令生成的准确性和成功率。
+
+## 数据集和基座模型
+
+- **数据集**: [jiacheng-ye/nl2bash](https://huggingface.co/datasets/jiacheng-ye/nl2bash) - 自然语言到 Bash 命令的配对数据集
+- **基座模型**: [Qwen/Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) - Qwen2.5 0.5B 指令微调模型
 
 ## 项目结构
 
