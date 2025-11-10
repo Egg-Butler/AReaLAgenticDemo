@@ -11,6 +11,7 @@
 
 - `terminal_command_dataset.py` - 数据集处理
 - `terminal_command_reward.py` - 奖励函数
+- `terminal_command_workflow.py` - 多轮对话 workflow（使用底层 API）
 - `terminal_grpo.py` - 训练主程序
 - `terminal_grpo.yaml` - 配置文件
 - `run_terminal_grpo.sh` - 启动脚本

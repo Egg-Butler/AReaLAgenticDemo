@@ -20,11 +20,10 @@ from areal.utils.hf_utils import load_hf_tokenizer
 from areal.utils.recover import RecoverHandler
 from areal.utils.saver import Saver
 from areal.utils.stats_logger import StatsLogger
-from areal.experimental.workflow.multi_turn_v2 import MultiTurnWorkflow
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from terminal_command_dataset import get_terminal_command_rl_dataset
 from terminal_command_reward import terminal_command_reward_fn
+from terminal_command_workflow import TerminalCommandWorkflow
 
 
 @dataclass
@@ -35,7 +34,6 @@ class TerminalCommandGRPOConfig(GRPOConfig):
 
 def main(args):
     config, _ = load_expr_config(args, TerminalCommandGRPOConfig)
-    config: TerminalCommandGRPOConfig
 
     rank = int(os.getenv("RANK"))
     tokenizer = load_hf_tokenizer(config.tokenizer_path)
@@ -84,7 +82,15 @@ def main(args):
     eval_rollout.config.max_head_offpolicyness = int(1e12)
     eval_rollout.initialize()
 
-    weight_update_meta = WeightUpdateMeta.from_fsdp_xccl(allocation_mode)
+    # Use disk-based weight update for single GPU, NCCL for multi-GPU
+    if config.cluster.n_gpus_per_node == 1:
+        weight_update_meta = WeightUpdateMeta.from_disk(
+            experiment_name=config.experiment_name,
+            trial_name=config.trial_name,
+            file_root=config.cluster.fileroot,
+        )
+    else:
+        weight_update_meta = WeightUpdateMeta.from_fsdp_xccl(allocation_mode)
 
     actor.initialize(None, ft_spec)
     actor.connect_engine(rollout, weight_update_meta)
@@ -101,22 +107,20 @@ def main(args):
         config.gconfig.stop_token_ids.append(tokenizer.eos_token_id)
 
     dump_dir = os.path.join(StatsLogger.get_log_path(config.stats_logger), "generated")
-    workflow = MultiTurnWorkflow(
+    workflow = TerminalCommandWorkflow(
         reward_fn=terminal_command_reward_fn,
         gconfig=config.gconfig,
         tokenizer=tokenizer,
         max_turns=config.max_turns,
         turn_discount=config.turn_discount,
-        rollout_stat_scope="rollout",
         dump_dir=dump_dir,
     )
-    eval_workflow = MultiTurnWorkflow(
+    eval_workflow = TerminalCommandWorkflow(
         reward_fn=terminal_command_reward_fn,
         gconfig=config.gconfig.new(temperature=0.6),
         tokenizer=tokenizer,
         max_turns=config.max_turns,
         turn_discount=config.turn_discount,
-        rollout_stat_scope="eval-rollout",
         dump_dir=os.path.join(StatsLogger.get_log_path(config.stats_logger), "generated-eval"),
     )
 
@@ -144,7 +148,7 @@ def main(args):
     steps_per_epoch = len(train_dataloader)
     max_steps = total_epochs * steps_per_epoch
 
-    data_generator = cycle_dataloader(train_dataloader)
+    data_generator = None if config.async_training else cycle_dataloader(train_dataloader)
     for global_step in range(start_step, max_steps):
         epoch = global_step // steps_per_epoch
         step = global_step % steps_per_epoch

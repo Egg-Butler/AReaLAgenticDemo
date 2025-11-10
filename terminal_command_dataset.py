@@ -19,7 +19,6 @@ def get_terminal_command_rl_dataset(path, split, tokenizer, max_length=None):
         dataset = load_dataset(path=path, split=split)
 
     def process(sample):
-        # 系统消息：要求模型直接输出命令
         system_message = {
             "role": "system",
             "content": "You are a helpful assistant that generates terminal commands based on user requests. "
@@ -42,7 +41,6 @@ def get_terminal_command_rl_dataset(path, split, tokenizer, max_length=None):
         dataset = dataset.remove_columns(columns_to_remove)
 
     if max_length and tokenizer:
-        # 按用户消息长度过滤
         def check_length(x):
             user_msg = None
             for msg in x["messages"]:
